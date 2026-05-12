@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor con historial</title>
+    <link rel="stylesheet"
+        href="{{ url_for('static', filename='estilos.css') }}">
+        <link rel="stylesheet" href="estilos.css">
+</head>
+
+<body>
+
+    <header class="cabecera">
+        <h1>Editor con historial</h1>
+        <p class="subtitulo">
+            Undo y Redo usando Deque con Flask
+        </p>
+    </header>
+    <main class="contenedor">
+        <section class="panel">
+            <label>Texto</label>
+            <input type="text"
+                id="entrada-texto"
+                placeholder="Escribe algo...">
+            <div class="botonera">
+                <button id="btn-registrar" class="btn primario">
+                    📌 Registrar
+                </button>
+                <button id="btn-deshacer" class="btn">
+                    ↩️ Deshacer
+                </button>
+                <button id="btn-rehacer" class="btn">
+                    ↪️ Rehacer
+                </button>
+                <button id="btn-actualizar" class="btn fantasma">
+                    🔄 Actualizar
+                </button>
+            </div>
+        </section>
+        <div id="mensaje" class="mensaje"></div>
+        <div class="grid-dos">
+            <section class="panel">
+                <h2>📄 Estado actual</h2>
+                <pre id="vista-estado"
+                    class="caja-texto">(vacío)</pre>
+            </section>
+            <section class="panel">
+                <h2>📜 Historial</h2>
+                <pre id="vista-historial"
+                    class="caja-texto">(sin acciones)</pre>
+            </section>
+        </div>
+    </main>
+    <script>
+        const entrada = document.getElementById("entrada-texto");
+        const vistaEstado = document.getElementById("vista-estado");
+        const vistaHistorial = document.getElementById("vista-historial");
+        const mensaje = document.getElementById("mensaje");
+
+        function mostrarMensaje(texto, error = false) {
+            mensaje.textContent = texto;
+            if (error) {
+                mensaje.classList.add("error");
+            } else {
+                mensaje.classList.remove("error");
+            }
+            setTimeout(() => {
+                mensaje.textContent = "";
+            }, 3000);
+        }
+
+        function actualizarInterfaz(data) {
+
+            vistaEstado.textContent =
+                data.estado_actual || "(vacío)";
+
+            if (data.historial.length > 0) {
+                vistaHistorial.textContent =
+                    data.historial.join("\n");
+            } else {
+                vistaHistorial.textContent =
+                    "(sin acciones)";
+            }
+        }
+
+        async function api(url, method = "GET", datos = null) {
+
+            const opciones = {
+                method: method,
+                headers: {
+                    "Content-Type": "application/json"
+                }
+            };
+
+            if (datos) {
+                opciones.body = JSON.stringify(datos);
+            }
+
+            const respuesta = await fetch(url, opciones);
+
+            return await respuesta.json();
+        }
+
+
+        async function obtenerEstado() {
+
+            try {
+
+                const data =
+                    await api("/api/estado");
+
+                actualizarInterfaz(data);
+
+            } catch (error) {
+
+                mostrarMensaje(
+                    "Error obteniendo estado",
+                    true
+                );
+            }
+        }
+
+        document
+            .getElementById("btn-registrar")
+            .addEventListener("click", async () => {
+                const texto = entrada.value.trim();
+                if (!texto) {
+
+                    mostrarMensaje(
+                        "Escribe algo",
+                        true
+                    );
+
+                    return;
+                }
+                const data = await api(
+                    "/api/registrar",
+                    "POST",
+                    { texto: texto }
+                );
+
+                actualizarInterfaz(data);
+
+                mostrarMensaje(data.mensaje);
+
+                entrada.value = "";
+            });
+
+        document
+            .getElementById("btn-deshacer")
+            .addEventListener("click", async () => {
+                const data = await api(
+                    "/api/deshacer",
+                    "POST"
+                );
+
+                actualizarInterfaz(data);
+
+                mostrarMensaje(data.mensaje);
+            });
+
+
+        document
+            .getElementById("btn-rehacer")
+            .addEventListener("click", async () => {
+
+                const data = await api(
+                    "/api/rehacer",
+                    "POST"
+                );
+
+                actualizarInterfaz(data);
+
+                mostrarMensaje(data.mensaje);
+            });
+
+        document
+            .getElementById("btn-actualizar")
+            .addEventListener("click", () => {
+
+                obtenerEstado();
+
+                mostrarMensaje("Actualizado");
+            });
+
+        entrada.addEventListener("keypress", (e) => {
+
+            if (e.key === "Enter") {
+
+                document
+                    .getElementById("btn-registrar")
+                    .click();
+            }
+        });
+        obtenerEstado();
+    </script>
+</body>
+</html>
